@@ -1,5 +1,5 @@
 {
- "generated": "2026-10-22T21:39:42.871Z",
+ "generated": "2026-10-25T04:46:49.630Z",
  "teams": {
   "gvsoc": [
    {
@@ -243,6 +243,13 @@
     "letter": "W",
     "us": 15,
     "them": 12
+   },
+   {
+    "date": "2026-10-24",
+    "opponent": "Woodstock",
+    "letter": "W",
+    "us": 32,
+    "them": 18
    }
   ],
   "gvbb": [],
