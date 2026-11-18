@@ -4,7 +4,7 @@ Sidearm-style (UVM Athletics look) schedule pages for Windsor High School teams,
 fed live by the AD's Google Sheets season grids and embedded on
 [whs.wsesu.net](https://whs.wsesu.net) (SchoolBlocks) via iframes.
 
-**Live site:** https://hepennypacker22.github.io/whs-schedules/
+**Live site:** https://wsesu.github.io/whs-schedules/
 (the landing page lists every team and gives copy-paste embed code)
 
 ## How it works
@@ -43,10 +43,10 @@ Recognized status words: `PPD`, `Postponed`, `Cancelled`, `Canceled`, `Delayed`,
 ## Embedding in SchoolBlocks
 
 On the team's page, add an **HTML Block** and paste that team's iframe snippet
-from the [landing page](https://hepennypacker22.github.io/whs-schedules/), e.g.:
+from the [landing page](https://wsesu.github.io/whs-schedules/), e.g.:
 
 ```html
-<iframe src="https://hepennypacker22.github.io/whs-schedules/t/vfb/"
+<iframe src="https://wsesu.github.io/whs-schedules/t/vfb/"
         style="width:100%;height:900px;border:none;"
         title="Windsor Football Schedule" loading="lazy"></iframe>
 ```
@@ -64,7 +64,7 @@ team's games for the current week grouped by day, today highlighted, with
 Prev/Next week arrows:
 
 ```html
-<iframe src="https://hepennypacker22.github.io/whs-schedules/week/"
+<iframe src="https://wsesu.github.io/whs-schedules/week/"
         style="width:100%;height:820px;border:none;"
         title="Windsor Athletics — This Week" loading="lazy"></iframe>
 ```
