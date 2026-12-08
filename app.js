@@ -1,6 +1,18 @@
 // WHS Schedules — fetch grid CSV live, merge MaxPreps scores, render.
-import { SCHOOL, SEASONS, csvUrl, findTeam } from "./config.js";
-import { parseGrid, mergeScores, computeRecord, dateKey } from "./parser.js";
+import { SCHOOL, SEASONS, csvUrl, htmlUrl, findTeam } from "./config.js";
+import { parseGrid, parseStruck, mergeScores, computeRecord, dateKey } from "./parser.js";
+
+// Struck-through cells from the grid's HTML view. Any failure means "nothing
+// struck", so the schedule still shows exactly what it did before.
+async function fetchStruck(season) {
+  try {
+    const res = await fetch(htmlUrl(season));
+    return res.ok ? parseStruck(await res.text()) : null;
+  } catch (err) {
+    console.warn("strikethrough check unavailable", err);
+    return null;
+  }
+}
 
 const app = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -42,6 +54,7 @@ async function renderTeam(slug) {
   const { season, team } = found;
 
   let csv;
+  const struckP = fetchStruck(season);
   try {
     const res = await fetch(csvUrl(season));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -52,8 +65,8 @@ async function renderTeam(slug) {
     return;
   }
 
-  const [scores, teamInfo] = await Promise.all([fetchScores(), fetchTeamInfo()]);
-  const { teams } = parseGrid(csv, season);
+  const [scores, teamInfo, struck] = await Promise.all([fetchScores(), fetchTeamInfo(), struckP]);
+  const { teams } = parseGrid(csv, season, struck);
   const entries = teams[team.slug] || [];
   mergeScores(entries, scores?.teams?.[team.slug] || null);
   const record = computeRecord(entries.filter((e) => e.kind === "game"));
@@ -304,13 +317,14 @@ async function renderWeek() {
   document.title = "This Week — Windsor Athletics";
   let allGames = [];
   try {
-    const [scores, ...csvs] = await Promise.all([
+    const [scores, struckSets, ...csvs] = await Promise.all([
       fetchScores(),
+      Promise.all(SEASONS.map(fetchStruck)),
       ...SEASONS.map((s) => fetch(csvUrl(s)).then((r) => (r.ok ? r.text() : null))),
     ]);
     SEASONS.forEach((season, i) => {
       if (!csvs[i]) return;
-      const { teams } = parseGrid(csvs[i], season);
+      const { teams } = parseGrid(csvs[i], season, struckSets[i]);
       for (const team of season.teams) {
         const entries = (teams[team.slug] || []).filter((e) => e.kind === "game");
         mergeScores(entries, scores?.teams?.[team.slug] || null);

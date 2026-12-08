@@ -138,9 +138,55 @@ export function parseCell(raw) {
 
 // --- grid --------------------------------------------------------------
 
+// --- strikethrough (from the grid's HTML view) ----------------------------
+// A game the AD strikes through in the grid is dropped from the schedule. The
+// CSV can't see formatting, so parseStruck() reads the HTML view: a cell is
+// struck when its CSS class has line-through, or when all of its text sits in
+// line-through spans (strikethrough applied to the text, not the cell). Returns
+// a Set of "date|text" keys (row's m/d date text + the cell's text), which
+// parseGrid() checks. Regex-based so it runs in the browser and in node.
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
+function decodeHtml(s) {
+  return s
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(#x?[0-9a-f]+|[a-z]+|#39);/gi, (m, e) => {
+      if (ENTITIES[e.toLowerCase()] != null) return ENTITIES[e.toLowerCase()];
+      if (e[0] === "#") return String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
+      return m;
+    });
+}
+const squash = (s) => String(s || "").replace(/\s+/g, " ").trim();
+export const struckKey = (dateText, cellText) => `${squash(dateText)}|${squash(cellText)}`;
+
+export function parseStruck(html) {
+  const struck = new Set();
+  if (!html) return struck;
+  const struckClasses = new Set();
+  for (const m of html.matchAll(/\.([\w-]+)\s*\{([^}]*)\}/g)) {
+    if (/line-through/i.test(m[2])) struckClasses.add(m[1]);
+  }
+  for (const tr of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
+    const cells = [...tr[1].matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/gi)];
+    const date = cells.map((c) => squash(decodeHtml(c[2]))).find((t) => /^\d{1,2}\/\d{1,2}$/.test(t));
+    if (!date) continue;
+    for (const [, attrs, inner] of cells) {
+      const text = squash(decodeHtml(inner));
+      if (!text || text === date) continue;
+      const cls = (attrs.match(/class="([^"]*)"/) || [])[1] || "";
+      const cellStruck = cls.split(/\s+/).some((c) => struckClasses.has(c)) || /line-through/i.test(attrs);
+      // text-level strikethrough: everything left after removing struck spans is blank
+      const unstruck = inner.replace(/<span[^>]*line-through[^>]*>[\s\S]*?<\/span>/gi, "");
+      const textStruck = /line-through/i.test(inner) && !squash(decodeHtml(unstruck));
+      if (cellStruck || textStruck) struck.add(struckKey(date, text));
+    }
+  }
+  return struck;
+}
+
 // Returns { teams: {slug: [entry...]}, headerRow, warnings }.
 // entry = {date, dow, kind: "game"|"note", ...parseCell fields, venue}
-export function parseGrid(csvText, season) {
+export function parseGrid(csvText, season, struck = null) {
   const rows = parseCSV(csvText);
   const warnings = [];
   if (!rows.length) return { teams: {}, warnings: ["empty CSV"] };
@@ -169,6 +215,7 @@ export function parseGrid(csvText, season) {
     for (const team of season.teams) {
       const idx = columns[team.slug];
       if (idx == null) continue;
+      if (struck && struck.has(struckKey(row[1], row[idx]))) continue; // struck through in the grid
       const cell = parseCell(row[idx]);
       if (!cell) continue;
       const entry = { ...cell, date, dow };

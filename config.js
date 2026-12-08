@@ -104,6 +104,13 @@ export function csvUrl(season) {
   return `https://docs.google.com/spreadsheets/d/${season.sheetId}/gviz/tq?tqx=out:csv&gid=${season.gid}`;
 }
 
+// The grid's published HTML view. The CSV carries cell text only; this view also
+// carries formatting, so the page reads it to find struck-through (cancelled)
+// games. Google allows the site's origin to fetch it (CORS), same as the CSV.
+export function htmlUrl(season) {
+  return `https://docs.google.com/spreadsheets/d/${season.sheetId}/htmlview/sheet?headers=false&gid=${season.gid}`;
+}
+
 export function findTeam(slug) {
   for (const season of SEASONS) {
     const team = season.teams.find((t) => t.slug === slug);

@@ -9,6 +9,10 @@ fed live by the AD's Google Sheets season grids and embedded on
 
 ## How it works
 
+- **Strikethrough** — each page load also fetches the grid's published HTML view
+  (`.../htmlview/sheet`), finds struck-through cells (`parseStruck` in parser.js)
+  and leaves those games out. Matched by row date + cell text. If that fetch
+  fails, nothing is hidden and the schedule shows every game as before.
 - **Schedule** — every page load fetches the season grid's CSV straight from
   Google (`.../gviz/tq?tqx=out:csv`). An edit the AD makes in the grid is
   visible to visitors within seconds-to-minutes (Google's edge cache). Nothing
@@ -25,8 +29,11 @@ fed live by the AD's Google Sheets season grids and embedded on
 
 ## Rules for the grid (for the AD)
 
-The page reads **cell text only** — strikethrough and cell colors do NOT come
-through. To postpone/cancel a game, type it into the cell:
+**Strikethrough hides a game.** Strike through a game's cell (or all of its text)
+and it drops off the team page and the This Week view on the next page load —
+the page reads the grid's HTML view for formatting, next to the CSV for text.
+Cell colors still do NOT come through. To show a game as postponed or cancelled
+(instead of hiding it), type it into the cell:
 
 | In the cell | Shows on the page |
 |---|---|

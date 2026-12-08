@@ -1,8 +1,8 @@
 // Parser smoke test against the live grids: every non-empty cell must become
 // a game or a note (no silent drops), and per-team counts are printed for
 // eyeballing against the sheet.
-import { SEASONS, csvUrl } from "../config.js";
-import { parseCSV, parseGrid, normalizeHeader, parseCell } from "../parser.js";
+import { SEASONS, csvUrl, htmlUrl } from "../config.js";
+import { parseCSV, parseGrid, normalizeHeader, parseCell, parseStruck, struckKey } from "../parser.js";
 
 let failures = 0;
 
@@ -10,8 +10,12 @@ for (const season of SEASONS) {
   const res = await fetch(csvUrl(season));
   if (!res.ok) { console.error(`FAIL fetch ${season.id}: HTTP ${res.status}`); failures++; continue; }
   const csv = await res.text();
-  const { teams, warnings } = parseGrid(csv, season);
+  const hres = await fetch(htmlUrl(season));
+  const struck = hres.ok ? parseStruck(await hres.text()) : null;
+  const { teams, warnings } = parseGrid(csv, season, struck);
   console.log(`\n=== ${season.label} ===`);
+  if (!hres.ok) { console.log(`  WARNING: HTML view HTTP ${hres.status} (strikethrough not checked)`); failures++; }
+  else console.log(`  struck through (hidden): ${struck.size ? [...struck].join("  ·  ") : "none"}`);
   for (const w of warnings) { console.log(`  WARNING: ${w}`); failures++; }
 
   // no-silent-drop check: count non-empty cells under each mapped column
@@ -23,7 +27,8 @@ for (const season of SEASONS) {
     let nonEmpty = 0;
     for (let r = 1; r < rows.length; r++) {
       const hasDate = /^\d{1,2}\/\d{1,2}$/.test(String(rows[r][1] || "").trim());
-      if (hasDate && String(rows[r][idx] || "").trim()) nonEmpty++;
+      const struckCell = struck && struck.has(struckKey(rows[r][1], rows[r][idx]));
+      if (hasDate && String(rows[r][idx] || "").trim() && !struckCell) nonEmpty++;
     }
     const entries = teams[team.slug] || [];
     const games = entries.filter((e) => e.kind === "game").length;
@@ -35,6 +40,23 @@ for (const season of SEASONS) {
       console.log(`         e.g. ${e.date.toDateString()} ${e.away ? "@" : "vs"} ${e.opponent}${e.time ? " " + e.time : ""}${e.venue ? " [" + e.venue + "]" : ""}`);
     }
   }
+}
+
+// strikethrough cases (HTML shaped like Google's htmlview)
+{
+  const html = `<style>.ritz .waffle .s3{color:#000;}.ritz .waffle .s9{text-decoration:line-through;color:#000;}</style>
+<table><tr><td class="s3">Day</td><td class="s3">Date</td><td class="s3">Boys</td></tr>
+<tr><td class="s3">Wed</td><td class="s3">12/23</td><td class="s9">@ Thetford 7:00PM</td><td class="s3">@ Thetford 5:30PM</td></tr>
+<tr><td class="s3">Fri</td><td class="s3">1/8</td><td class="s3"><span style="text-decoration:line-through">Springfield 7:00PM</span></td><td class="s3"><span style="text-decoration:line-through">Old</span> New 5:30PM</td></tr>
+<tr><td class="s3" colspan="3">Theater &amp; Music - no games</td></tr></table>`;
+  const got = [...parseStruck(html)].sort();
+  const want = ["1/8|Springfield 7:00PM", "12/23|@ Thetford 7:00PM"];
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) failures++;
+  console.log(`\n=== strikethrough ===\n  ${ok ? "ok  " : "FAIL"} struck cell + fully struck text found; partly struck and unstruck cells kept ${ok ? "" : JSON.stringify(got)}`);
+  const ok2 = parseStruck("").size === 0 && parseStruck(null).size === 0;
+  if (!ok2) failures++;
+  console.log(`  ${ok2 ? "ok  " : "FAIL"} no HTML -> nothing struck`);
 }
 
 // targeted cell-grammar cases
