@@ -2,8 +2,9 @@
 // config.js and write data/scores.json. Runs on a schedule in GitHub Actions;
 // the page merges these results into the schedule client-side.
 //
-// MaxPreps schedule pages are Next.js: game data lives in the __NEXT_DATA__
-// JSON blob (props.pageProps.contests). Entries are positional arrays, so we
+// MaxPreps schedule pages are Next.js: game data is the `contests` prop, found
+// in the __NEXT_DATA__ blob (old layout) or the streamed self.__next_f chunks
+// (App Router layout, since 2026-12-09). Entries are positional arrays, so we
 // extract defensively — anything that doesn't match is skipped, never fatal.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
@@ -23,9 +24,50 @@ if (existsSync(OUT)) {
   try { previous = JSON.parse(readFileSync(OUT, "utf8")); } catch { /* treat as absent */ }
 }
 
-function extractNextData(html) {
+// Returns the raw contests array, or null if the page has none we can find.
+function extractContests(html) {
+  // Old Pages Router layout: one __NEXT_DATA__ JSON blob.
   const m = html.match(/<script id="__NEXT_DATA__" type="application\/json"[^>]*>(.*?)<\/script>/s);
-  return m ? JSON.parse(m[1]) : null;
+  if (m) {
+    const contests = JSON.parse(m[1])?.props?.pageProps?.contests;
+    if (Array.isArray(contests)) return contests;
+  }
+  // App Router layout (MaxPreps switched on 2026-12-09): the same props are
+  // streamed as strings in self.__next_f.push([1,"..."]) chunks. Join them and
+  // pull out the "contests":[...] array; it has the same positional shape.
+  let flight = "";
+  for (const p of html.matchAll(/self\.__next_f\.push\((\[.*?\])\)<\/script>/gs)) {
+    try {
+      const arr = JSON.parse(p[1]);
+      if (typeof arr[1] === "string") flight += arr[1];
+    } catch { /* not a data chunk */ }
+  }
+  // "contests" can appear more than once; keep the longest array.
+  let best = null;
+  for (const k of flight.matchAll(/"contests":\[/g)) {
+    const arr = sliceJsonArray(flight, k.index + k[0].length - 1);
+    if (arr && (!best || arr.length > best.length)) best = arr;
+  }
+  return best;
+}
+
+// Parse the JSON array that starts at text[start] === "[" by bracket matching.
+function sliceJsonArray(text, start) {
+  let depth = 0, inStr = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) {
+      if (c === "\\") i++;
+      else if (c === '"') inStr = false;
+    } else if (c === '"') inStr = true;
+    else if (c === "[" || c === "{") depth++;
+    else if (c === "]" || c === "}") {
+      if (--depth === 0) {
+        try { return JSON.parse(text.slice(start, i + 1)); } catch { return null; }
+      }
+    }
+  }
+  return null;
 }
 
 // A "team entry" is an array holding [... , "W"|"L"|"T", score, ..., shortName, ...].
@@ -63,8 +105,7 @@ function gameDateFrom(contest) {
   return isos.length ? isos[isos.length - 1].slice(0, 10) : null;
 }
 
-function parseContests(nextData) {
-  const contests = nextData?.props?.pageProps?.contests;
+function parseContests(contests) {
   if (!Array.isArray(contests)) return [];
   const out = [];
   for (const contest of contests) {
@@ -91,12 +132,12 @@ for (const season of SEASONS) {
     const url = `https://www.maxpreps.com${team.maxpreps}`;
     try {
       const res = await fetchWithRetry(url);
-      const nextData = extractNextData(await res.text());
-      if (!nextData) throw new Error("no __NEXT_DATA__ found (page layout changed?)");
-      const scores = parseContests(nextData);
+      const contests = extractContests(await res.text());
+      if (!contests) throw new Error("no contests data found (page layout changed?)");
+      const scores = parseContests(contests);
       // Canary: if the raw contests visibly contain W/L results but we parsed
       // none, the page shape changed — fail loudly instead of syncing nothing.
-      const raw = JSON.stringify(nextData?.props?.pageProps?.contests || []);
+      const raw = JSON.stringify(contests);
       if (!scores.length && /"[WL]",\d/.test(raw.replace(/",\s*/g, '",'))) {
         throw new Error("contests contain results but none parsed (page shape changed?)");
       }
