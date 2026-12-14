@@ -1,5 +1,5 @@
 {
- "generated": "2026-10-31T05:49:03.739Z",
+ "generated": "2026-12-14T14:21:49.777Z",
  "teams": {
   "gvsoc": [
    {
@@ -259,7 +259,23 @@
     "them": 39
    }
   ],
-  "gvbb": [],
-  "bvbb": []
+  "gvbb": [
+   {
+    "date": "2026-12-11",
+    "opponent": "Thetford Academy",
+    "letter": "W",
+    "us": 65,
+    "them": 27
+   }
+  ],
+  "bvbb": [
+   {
+    "date": "2026-12-12",
+    "opponent": "Brattleboro",
+    "letter": "L",
+    "us": 68,
+    "them": 74
+   }
+  ]
  }
 }
