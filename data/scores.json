@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T14:21:49.777Z",
+ "generated": "2026-12-15T12:01:47.249Z",
  "teams": {
   "gvsoc": [
    {
@@ -266,6 +266,13 @@
     "letter": "W",
     "us": 65,
     "them": 27
+   },
+   {
+    "date": "2026-12-14",
+    "opponent": "West Rutland",
+    "letter": "W",
+    "us": 82,
+    "them": 34
    }
   ],
   "bvbb": [
