@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-23T10:11:54.512Z",
+ "generated": "2026-12-30T06:36:46.225Z",
  "teams": {
   "gvsoc": [
    {
@@ -310,6 +310,13 @@
     "letter": "L",
     "us": 39,
     "them": 53
+   },
+   {
+    "date": "2026-12-29",
+    "opponent": "Otter Valley",
+    "letter": "W",
+    "us": 81,
+    "them": 37
    }
   ]
  }
